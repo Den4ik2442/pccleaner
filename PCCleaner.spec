@@ -1,0 +1,81 @@
+# -*- mode: python ; coding: utf-8 -*-
+# Сборка: build_exe.bat  (или: py -3 -m PyInstaller --noconfirm --clean PCCleaner.spec)
+# onedir, без консоли, без UPX (UPX часто вызывает ложные срабатывания антивирусов).
+#
+# ssl/_ssl нельзя исключать: раздел «Драйверы» ходит к официальным сервисам NVIDIA по HTTPS.
+# В 2.4.0 они стояли в excludes (с тех пор, когда сеть была только у локального Ollama) —
+# из-за этого собранный exe падал при старте (import driver_net → import ssl).
+
+import os
+import sys
+
+def _ssl_binaries():
+    """_ssl.pyd, libssl и libcrypto: в Python 3.15 они лежат в DLLs\\ рядом с python.exe."""
+    roots = [os.path.dirname(sys.executable)]
+    for base in dict.fromkeys([sys.prefix, getattr(sys, "base_prefix", sys.prefix)]):
+        roots.append(base)
+        roots.append(os.path.join(base, "DLLs"))
+    roots.append(os.path.join(os.path.dirname(sys.executable), "DLLs"))
+    names = (
+        "_ssl.pyd",
+        "libssl-3.dll",
+        "libcrypto-3.dll",
+        "libssl-3-x64.dll",
+        "libcrypto-3-x64.dll",
+    )
+    found, seen = [], set()
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for name in names:
+            path = os.path.join(root, name)
+            key = name.lower()
+            if key not in seen and os.path.isfile(path):
+                seen.add(key)
+                found.append((path, "."))
+    return found
+
+
+a = Analysis(
+    ["pc_cleaner.py"],
+    pathex=["."],
+    binaries=_ssl_binaries(),
+    datas=[
+        ("assets/icon.ico", "assets"),
+        ("assets/icon.png", "assets"),
+        ("assets/logo-36.png", "assets"),
+        ("assets/logo-48.png", "assets"),
+        ("assets/logo-72.png", "assets"),
+    ],
+    hiddenimports=["ssl", "_ssl"],
+    hookspath=[],
+    runtime_hooks=[],
+    # Почта, xmlrpc, тесты и PIL программе не нужны. ssl/_ssl — нужны, не исключать.
+    excludes=["xmlrpc", "ftplib", "smtplib", "unittest", "pydoc", "pytest", "PIL"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="PCCleaner",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,  # --noconsole
+    version="version_info.txt",
+    icon="assets/icon.ico",
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="PCCleaner",
+)

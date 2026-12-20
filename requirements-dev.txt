@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8.0
+ruff>=0.5
+# только для tools/make_icon.py и tools/make_screenshots.py
+pillow>=10.0

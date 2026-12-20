@@ -1,0 +1,23 @@
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# таблицы базы знаний: длинные строки читаются лучше целиком
+"advisor.py" = ["E501"]
+# встроенные скрипты PowerShell длинными строками
+"drivers.py" = ["E501"]
+"removal.py" = ["E501"]
+"deep.py" = ["E501"]
+"ui/page_programs.py" = ["E501"]
+"discovery.py" = ["E501"]
+"tools/make_screenshots.py" = ["E501"]
+"tests/test_full_uninstall.py" = ["E501"]
+"tests/test_programs.py" = ["E501"]
+"tools/check_windows.py" = ["E501"]
