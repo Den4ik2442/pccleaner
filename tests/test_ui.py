@@ -104,7 +104,7 @@ def test_window_opens_all_pages_and_toggles_theme(app):
     from ui.app import PAGES
 
     _pump(app)
-    assert len(app.tabs) == len(PAGES) == 14
+    assert len(app.tabs) == len(PAGES) == 16
     assert app.current is app.tabs[0]
     for cls in PAGES:
         app.select_tab(cls)

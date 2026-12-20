@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -148,3 +149,29 @@ def query_task(runner: Runner | None = None) -> TaskStatus:
     if code != 0:
         return TaskStatus(exists=False)
     return parse_task_xml(out)
+
+
+def task_exe_path(command: str) -> str:
+    r"""Путь к программе из строки команды задачи: "C:\...\PCCleaner.exe" --auto -> C:\...\PCCleaner.exe."""
+    cmd = (command or "").strip()
+    if not cmd:
+        return ""
+    if cmd.startswith('"'):
+        end = cmd.find('"', 1)
+        return cmd[1:end] if end > 0 else cmd[1:]
+    low = cmd.lower()
+    idx = low.find(".exe")
+    if idx >= 0:
+        return cmd[: idx + 4]
+    return cmd.split(" ")[0]
+
+
+def task_target_missing(status: TaskStatus, exists: Callable[[str], bool] | None = None) -> bool:
+    """True, если задача есть, но программа, которую она запускает, удалена или перенесена."""
+    if not status.exists:
+        return False
+    exe = task_exe_path(status.command)
+    if not exe or not exe.lower().endswith(".exe"):
+        return False
+    check = exists or os.path.isfile
+    return not check(os.path.expandvars(exe))

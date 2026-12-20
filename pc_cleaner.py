@@ -98,6 +98,10 @@ SELFTEST_MODULES = (
     "version",
     "ui.app",
     "ui.page_win10_opt",
+    "hw_info",
+    "app_installer",
+    "ui.page_hw_info",
+    "ui.page_app_installer",
 )
 
 

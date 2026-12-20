@@ -85,6 +85,18 @@ class SchedulePage(Page):
         self.status = kit.Label(right.body, "Статус: не проверялся", font="strong", justify="left", anchor="w")
         self.status.pack(fill="x", pady=(S(18), S(4)))
         autowrap(self.status)
+        self.repair_row = kit.Frame(right.body)
+        self.repair_lbl = kit.Label(
+            self.repair_row,
+            "Задача запускает программу по старому пути, которого больше нет. Автоочистка не сработает.",
+            font="small", fg="warn", justify="left", anchor="w",
+        )  # fmt: skip
+        self.repair_lbl.pack(fill="x")
+        autowrap(self.repair_lbl)
+        self.repair_btn = kit.Button(
+            self.repair_row, "Исправить путь", command=self.create, style="secondary", compact=True
+        )
+        self.repair_btn.pack(anchor="w", pady=(S(6), 0))
         exe, args = winapi.self_command(gui=True)
         try:
             cmd = sch.build_task_run(exe, args)
@@ -107,7 +119,7 @@ class SchedulePage(Page):
         self._sync_day()
 
     def busy_widgets(self) -> list:
-        return [self.create_btn, self.delete_btn, self.status_btn, self.run_btn]
+        return [self.create_btn, self.delete_btn, self.status_btn, self.run_btn, self.repair_btn]
 
     def on_show(self) -> None:
         if not self.app.busy and self.status.cget("text") == "Статус: не проверялся":
@@ -166,6 +178,10 @@ class SchedulePage(Page):
 
     def _show_status(self, st: sch.TaskStatus) -> None:
         self.status.configure(text="Статус: " + st.describe())
+        if sch.task_target_missing(st):
+            self.repair_row.pack(fill="x", pady=(S(4), 0))
+        else:
+            self.repair_row.pack_forget()
         self.app.set_status("Готово.")
 
     def run_now(self) -> None:

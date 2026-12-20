@@ -16,10 +16,10 @@ def test_version_file_is_single_source():
     import version
     from ui import app as ui_app
 
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.7.0"
-    assert version.VERSION == "2.7.0"
-    assert ui_app.APP_VERSION == "2.7.0"
-    assert "(2, 7, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.8.0"
+    assert version.VERSION == "2.8.0"
+    assert ui_app.APP_VERSION == "2.8.0"
+    assert "(2, 8, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
     assert '("VERSION", ".")' in (ROOT / "PCCleaner.spec").read_text(encoding="utf-8")
     bat = (ROOT / "build_installer.bat").read_text(encoding="utf-8")
     assert "VERSION" in bat and "/DAppVersion=%VER%" in bat and "%VER%" in bat
@@ -53,7 +53,7 @@ def test_sections_definition():
         "Настройки",
     ]
     expert_pages = {c for s in a.EXPERT_SECTIONS for _l, c in s.pages}
-    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 14
+    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 16
     assert set(a.PAGE_KEYS.values()) == set(a.PAGES)
 
 
@@ -110,6 +110,7 @@ def test_expert_mode_six_sections_and_all_pages_reachable(app):
         "Очистка",
         "Анализ диска",
         "Дубликаты",
+        "Здоровье и ПК",
     ]
     assert app.subtab_var.get() == "disk"
     app.subtab_var.set("dups")

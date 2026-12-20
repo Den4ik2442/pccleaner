@@ -22,11 +22,13 @@ import winapi
 from cleaner_core import Env
 from ui import dialogs, kit, raster, theme
 from ui.page_advice import AdvicePage
+from ui.page_app_installer import AppInstallerPage
 from ui.page_clean import CleanPage
 from ui.page_disk import DiskPage
 from ui.page_drivers import DriversPage
 from ui.page_dups import DupPage
 from ui.page_history import HistoryPage
+from ui.page_hw_info import HwInfoPage
 from ui.page_memory import MemoryPage
 from ui.page_overview import OverviewPage
 from ui.page_programs import ProgramsPage
@@ -55,7 +57,15 @@ APP_VERSION = read_version()
 EXPERT_SECTIONS: tuple[Section, ...] = (
     Section("overview", "Обзор", "overview", (("Обзор", OverviewPage),)),
     Section(
-        "clean", "Очистка и диск", "clean", (("Очистка", CleanPage), ("Анализ диска", DiskPage), ("Дубликаты", DupPage))
+        "clean",
+        "Очистка и диск",
+        "clean",
+        (
+            ("Очистка", CleanPage),
+            ("Анализ диска", DiskPage),
+            ("Дубликаты", DupPage),
+            ("Здоровье и ПК", HwInfoPage),
+        ),
     ),
     Section(
         "speed",
@@ -68,7 +78,16 @@ EXPERT_SECTIONS: tuple[Section, ...] = (
             ("Сервисы", ServicesPage),
         ),
     ),
-    Section("programs", "Программы", "apps", (("Программы", ProgramsPage), ("Драйверы", DriversPage))),
+    Section(
+        "programs",
+        "Программы",
+        "apps",
+        (
+            ("Программы", ProgramsPage),
+            ("Драйверы", DriversPage),
+            ("Установщик", AppInstallerPage),
+        ),
+    ),
     Section(
         "journal", "Журнал", "history", (("Расписание", SchedulePage), ("История", HistoryPage), ("Советы", AdvicePage))
     ),
@@ -95,6 +114,8 @@ PAGE_KEYS: dict[str, type] = {
     "settings": SettingsPage,
     "history": HistoryPage,
     "advice": AdvicePage,
+    "hw_info": HwInfoPage,
+    "installer": AppInstallerPage,
 }
 
 
@@ -130,6 +151,8 @@ PAGES = (
     HistoryPage,
     AdvicePage,
     SettingsPage,
+    HwInfoPage,
+    AppInstallerPage,
 )
 
 C = theme.color

@@ -443,7 +443,12 @@ def test_no_network_outside_ollama_client():
     assert len(files) > 15
     for p in files:
         text = p.read_text(encoding="utf-8")
-        if p.name in ("ollama_client.py", "driver_net.py", "updater.py"):  # updater.py — GitHub Releases (2.6)
+        if p.name in (
+            "ollama_client.py",
+            "driver_net.py",
+            "updater.py",
+            "app_installer.py",
+        ):  # updater.py — GitHub Releases (2.6)
             continue
         assert not NET_RE.search(text), p
         assert "urlopen" not in text and "HTTPConnection" not in text, p
