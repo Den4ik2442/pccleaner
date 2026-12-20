@@ -260,7 +260,7 @@ def test_selftest_and_installer_files_updated():
     assert '"updater"' in (ROOT / "pc_cleaner.py").read_text(encoding="utf-8")
     iss = (ROOT / "installer" / "PCCleaner.iss").read_text(encoding="utf-8-sig")
     assert "AppId={{6E2D7B1C-5C0A-4D8F-9B7E-2F4A1C9D3E52}" in iss
-    assert "OutputBaseFilename=PCCleaner_2_6_Setup" in iss
+    assert "OutputBaseFilename=PCCleaner_{#AppVerShort}_Setup" in iss
     assert "RestartApplications=yes" in iss and "CloseApplications=yes" in iss
     assert "CloseApplicationsFilter=*.exe" in iss
     bat = (ROOT / "build_installer.bat").read_text(encoding="utf-8")

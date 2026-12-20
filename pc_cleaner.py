@@ -95,6 +95,7 @@ SELFTEST_MODULES = (
     "sysopt",
     "win10_opt",
     "updater",
+    "version",
     "ui.app",
     "ui.page_win10_opt",
 )

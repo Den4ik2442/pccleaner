@@ -46,6 +46,7 @@ a = Analysis(
         ("assets/logo-36.png", "assets"),
         ("assets/logo-48.png", "assets"),
         ("assets/logo-72.png", "assets"),
+        ("VERSION", "."),
     ],
     hiddenimports=["ssl", "_ssl"],
     hookspath=[],

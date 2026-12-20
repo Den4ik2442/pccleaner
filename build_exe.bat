@@ -18,7 +18,9 @@ echo [1/4] Installing build requirements...
 %PY% -m pip install --upgrade -r requirements.txt
 if errorlevel 1 goto :fail
 
-echo [2/4] Building with PyInstaller (onedir, noconsole, no UPX, icon, version 2.6.0)...
+echo [2/4] Building with PyInstaller (onedir, noconsole, no UPX, icon). Version comes from VERSION file...
+%PY% tools\make_version_info.py
+if errorlevel 1 goto :fail
 %PY% -m PyInstaller --noconfirm --clean PCCleaner.spec
 if errorlevel 1 goto :fail
 

@@ -9,6 +9,7 @@ import shutil
 import threading
 import tkinter as tk
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import drivers as dr
@@ -35,9 +36,82 @@ from ui.page_settings import SettingsPage
 from ui.page_startup import StartupPage
 from ui.page_win10_opt import Win10OptPage
 from ui.theme import S
+from version import read_version
+
+
+@dataclass(frozen=True)
+class Section:
+    key: str
+    title: str
+    icon: str
+    pages: tuple[tuple[str, type], ...]
+
 
 APP_TITLE = "PC Cleaner"
-APP_VERSION = "2.6.0"
+APP_VERSION = read_version()
+
+
+# ---------------------------------------------------------------- разделы меню (2.7)
+EXPERT_SECTIONS: tuple[Section, ...] = (
+    Section("overview", "Обзор", "overview", (("Обзор", OverviewPage),)),
+    Section(
+        "clean", "Очистка и диск", "clean", (("Очистка", CleanPage), ("Анализ диска", DiskPage), ("Дубликаты", DupPage))
+    ),
+    Section(
+        "speed",
+        "Ускорение",
+        "compress",
+        (
+            ("Оптимизация Win10", Win10OptPage),
+            ("Автозагрузка", StartupPage),
+            ("Память", MemoryPage),
+            ("Сервисы", ServicesPage),
+        ),
+    ),
+    Section("programs", "Программы", "apps", (("Программы", ProgramsPage), ("Драйверы", DriversPage))),
+    Section(
+        "journal", "Журнал", "history", (("Расписание", SchedulePage), ("История", HistoryPage), ("Советы", AdvicePage))
+    ),
+    Section("settings", "Настройки", "shield", (("Настройки", SettingsPage),)),
+)
+SIMPLE_SECTIONS: tuple[Section, ...] = (
+    Section("overview", "Обзор", "overview", (("Обзор", OverviewPage),)),
+    Section("clean", "Очистка", "clean", (("Очистка", CleanPage),)),
+    Section("speed", "Ускорение Win10", "compress", (("Оптимизация Win10", Win10OptPage),)),
+    Section("settings", "Настройки", "shield", (("Настройки", SettingsPage),)),
+)
+PAGE_KEYS: dict[str, type] = {
+    "overview": OverviewPage,
+    "clean": CleanPage,
+    "dups": DupPage,
+    "disk": DiskPage,
+    "startup": StartupPage,
+    "memory": MemoryPage,
+    "schedule": SchedulePage,
+    "programs": ProgramsPage,
+    "drivers": DriversPage,
+    "services": ServicesPage,
+    "win10_opt": Win10OptPage,
+    "settings": SettingsPage,
+    "history": HistoryPage,
+    "advice": AdvicePage,
+}
+
+
+def sections_for(mode: str) -> tuple[Section, ...]:
+    return EXPERT_SECTIONS if mode == "expert" else SIMPLE_SECTIONS
+
+
+def section_of(cls: type, mode: str) -> Section | None:
+    for sec in sections_for(mode):
+        if any(c is cls for _l, c in sec.pages):
+            return sec
+    return None
+
+
+def key_of(cls: type) -> str:
+    return next(k for k, c in PAGE_KEYS.items() if c is cls)
+
 
 TaskFn = Callable[[threading.Event, Callable[[int, int, str], None]], Any]
 
@@ -140,6 +214,7 @@ class App(tk.Tk):
         self.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 3)}")
         self.minsize(min(S(1000), sw - S(40)), min(S(700), sh - S(80)))
         theme.set_window_icon(self)
+        self.ui_mode = "expert" if self.settings.get("ui_mode") == "expert" else "simple"
         self._build()
         kit.install_wheel(self)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -165,6 +240,9 @@ class App(tk.Tk):
         self.main_area = main
         self.update_banner: kit.Card | None = None
         self.update_info: dict | None = None
+        self.subtab_bar = kit.Frame(main, bg="bg")
+        self.subtab_var = tk.StringVar(value="")
+        self.subtabs: kit.Segmented | None = None
         self.page_host = kit.Frame(main, bg="bg")
         self.page_host.pack(fill="both", expand=True, padx=S(36), pady=(S(30), 0))
         self._build_status(main)
@@ -172,6 +250,7 @@ class App(tk.Tk):
         for cls in PAGES:
             self.tabs.append(cls(self, self.page_host))
         self.current: Any = None
+        self._last_in_section: dict[str, type] = {}
         self._fill_nav()
 
     def _build_sidebar(self) -> None:
@@ -198,6 +277,16 @@ class App(tk.Tk):
         foot.pack(fill="x", padx=S(16), pady=(S(8), S(16)), side="bottom")
         self.nav_box = kit.Frame(self.sidebar, bg="sidebar")
         self.nav_box.pack(fill="both", expand=True, padx=S(12))
+        self.mode_holder = kit.Frame(foot, bg="sidebar")
+        self.mode_holder.pack(fill="x", pady=(0, S(12)))
+        kit.Label(self.mode_holder, "РЕЖИМ МЕНЮ", font="small_strong", fg="faint", anchor="w").pack(
+            fill="x", padx=S(6), pady=(0, S(4))
+        )
+        self.mode_var = tk.StringVar(value=self.ui_mode)
+        self.mode_seg = kit.Segmented(
+            self.mode_holder, [("simple", "Простой"), ("expert", "Эксперт")], self.mode_var, command=self._mode_clicked
+        )
+        self.mode_seg.pack(anchor="w", fill="x")
         self.admin_holder = kit.Frame(foot, bg="sidebar")
         self.admin_holder.pack(fill="x", pady=(0, S(8)))
         if self.is_admin:
@@ -226,17 +315,100 @@ class App(tk.Tk):
         self.dark_var = tk.BooleanVar(value=theme.mode() == "dark")
 
     def _fill_nav(self) -> None:
-        self.nav: dict[type, kit.NavItem] = {}
-        group = None
-        for tab in self.tabs:
-            if tab.group and tab.group != group:
-                group = tab.group
-                kit.Label(self.nav_box, group.upper(), font="small_strong", fg="faint", anchor="w").pack(
-                    fill="x", padx=S(14), pady=(S(8), S(2))
-                )
-            item = kit.NavItem(self.nav_box, tab.title, tab.icon, lambda t=tab: self.select_tab(type(t)))
-            item.pack(fill="x", pady=S(1))
-            self.nav[type(tab)] = item
+        for w in self.nav_box.winfo_children():
+            w.destroy()
+        self.nav = {}
+        self.section_nav: dict[str, kit.NavItem] = {}
+        for sec in sections_for(self.ui_mode):
+            item = kit.NavItem(self.nav_box, sec.title, sec.icon, lambda k=sec.key: self.open_section(k))
+            item.pack(fill="x", pady=S(2))
+            self.section_nav[sec.key] = item
+            for _label, cls in sec.pages:
+                self.nav[cls] = item
+        self._sync_nav()
+
+    def sections(self) -> tuple[Section, ...]:
+        return sections_for(self.ui_mode)
+
+    def _mode_clicked(self) -> None:
+        self.set_ui_mode(self.mode_var.get())
+
+    def set_ui_mode(self, mode: str, persist: bool = True) -> None:
+        mode = "expert" if mode == "expert" else "simple"
+        if persist:
+            self.settings["ui_mode"] = mode
+            self.save_settings()
+        if mode == self.ui_mode:
+            self.mode_var.set(mode)
+            return
+        self.ui_mode = mode
+        self.mode_var.set(mode)
+        if self.current is not None and section_of(type(self.current), mode) is None:
+            # текущая страница в простом режиме не показывается — открываем «Ускорение» / «Обзор»
+            self._fill_nav()
+            self.show_page("overview")
+        else:
+            self._fill_nav()
+            self._update_subtabs()
+        with contextlib.suppress(Exception):
+            self.tab(SettingsPage).sync_mode()
+        text = "Эксперт — все инструменты." if mode == "expert" else "Простой — только основное."
+        self.set_status("Режим меню: " + text)
+
+    def open_section(self, key: str) -> None:
+        sec = next((x for x in sections_for(self.ui_mode) if x.key == key), None)
+        if sec is None:
+            return
+        cls = self._last_in_section.get(key)
+        if cls is None or cls not in [c for _l, c in sec.pages]:
+            cls = sec.pages[0][1]
+        self.select_tab(cls)
+
+    def show_page(self, key) -> None:
+        """Открыть страницу по ключу ("drivers", "startup", ...) или классу страницы."""
+        cls = PAGE_KEYS.get(key) if isinstance(key, str) else key
+        if cls is None:
+            return
+        if section_of(cls, self.ui_mode) is None:
+            # страница есть только в режиме «Эксперт» — переключаемся, иначе ссылка вела бы в никуда
+            self.ui_mode = "expert"
+            self.settings["ui_mode"] = "expert"
+            self.save_settings()
+            self.mode_var.set("expert")
+            self._fill_nav()
+            with contextlib.suppress(Exception):
+                self.tab(SettingsPage).sync_mode()
+        self.select_tab(cls)
+
+    navigate = show_page
+
+    def _sync_nav(self) -> None:
+        if self.current is None:
+            return
+        sec = section_of(type(self.current), self.ui_mode)
+        for k, item in self.section_nav.items():
+            item.set_active(sec is not None and k == sec.key)
+
+    def _update_subtabs(self) -> None:
+        if self.current is None:
+            return
+        sec = section_of(type(self.current), self.ui_mode)
+        if self.subtabs is not None:
+            self.subtabs.destroy()
+            self.subtabs = None
+        if sec is None or len(sec.pages) < 2:
+            self.subtab_bar.pack_forget()
+            return
+        key = next(k for k, c in PAGE_KEYS.items() if c is type(self.current))
+        self.subtab_var.set(key)
+        self.subtabs = kit.Segmented(
+            self.subtab_bar,
+            [(k, label) for label, c in sec.pages for k in [key_of(c)]],
+            self.subtab_var,
+            command=lambda: self.show_page(self.subtab_var.get()),
+        )
+        self.subtabs.pack(anchor="w")
+        self.subtab_bar.pack(fill="x", padx=S(36), pady=(S(22), 0), before=self.page_host)
 
     def _build_status(self, main: tk.Misc) -> None:
         bar = kit.Frame(main, bg="bg")
@@ -253,6 +425,9 @@ class App(tk.Tk):
         return next(t for t in self.tabs if isinstance(t, cls))
 
     def select_tab(self, cls: type) -> None:
+        if section_of(cls, self.ui_mode) is None:
+            self.show_page(cls)
+            return
         tab = self.tab(cls)
         if self.current is tab:
             return
@@ -262,8 +437,11 @@ class App(tk.Tk):
                 self.current.on_hide()
         self.current = tab
         tab.pack(fill="both", expand=True)
-        for c, item in self.nav.items():
-            item.set_active(c is cls)
+        sec = section_of(cls, self.ui_mode)
+        if sec is not None:
+            self._last_in_section[sec.key] = cls
+        self._sync_nav()
+        self._update_subtabs()
         tab.on_show()
 
     def notify_data(self, kind: str) -> None:
@@ -276,6 +454,7 @@ class App(tk.Tk):
         self.set_theme("dark" if self.dark_var.get() else "light")
 
     def set_theme(self, mode: str) -> None:
+        mode = "light" if mode == "light" else "dark"
         if mode == theme.mode():
             return
         theme.set_mode(mode)

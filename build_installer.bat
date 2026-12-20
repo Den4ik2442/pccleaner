@@ -4,8 +4,18 @@ cd /d "%~dp0"
 
 where py >nul 2>nul
 if %errorlevel%==0 (set "PY=py -3") else (set "PY=python")
-rem Builds PCCleaner.exe (PyInstaller, ssl bundled, self-test) and then the installer PCCleaner_2_6_Setup.exe.
+rem Builds PCCleaner.exe (PyInstaller, ssl bundled, self-test) and then the installer PCCleaner_X_Y_Setup.exe.
+rem The version is read once from the VERSION file in the project root.
 rem Needs: Python 3.10+ and Inno Setup (free: https://jrsoftware.org/isdl.php).
+
+for /f "usebackq delims=" %%V in ("%~dp0VERSION") do set "VER=%%V"
+if not defined VER (
+    echo VERSION file is missing or empty.
+    goto :fail
+)
+for /f "delims=" %%S in ('%PY% tools\make_version_info.py --short') do set "VER_US=%%S"
+if not defined VER_US goto :fail
+echo Version: %VER%
 
 call "%~dp0build_exe.bat" /nopause
 if errorlevel 1 goto :fail
@@ -37,15 +47,15 @@ if not defined ISCC (
 
 echo Using: %ISCC%
 echo Building installer...
-"%ISCC%" installer\PCCleaner.iss
+"%ISCC%" /DAppVersion=%VER% /DAppVerShort=%VER_US% installer\PCCleaner.iss
 if errorlevel 1 goto :fail
 
 echo Generating SHA256SUMS.txt and version.json for GitHub Releases...
-%PY% updater.py --metadata installer\Output\PCCleaner_2_6_Setup.exe 2.6.0 installer\Output
+%PY% updater.py --metadata installer\Output\PCCleaner_%VER_US%_Setup.exe %VER% installer\Output
 if errorlevel 1 goto :fail
 
 echo.
-echo DONE: installer\Output\PCCleaner_2_6_Setup.exe
+echo DONE: installer\Output\PCCleaner_%VER_US%_Setup.exe
 echo Also upload installer\Output\SHA256SUMS.txt (and version.json) to the GitHub release.
 echo Check it on virustotal.com before sharing (see README).
 pause

@@ -1,9 +1,15 @@
-﻿; PC Cleaner 2.6 — установщик (Inno Setup 6).
+﻿; PC Cleaner — установщик (Inno Setup 6).
 ; Собирается командой: build_installer.bat   (в корне проекта)
-; Результат: installer\Output\PCCleaner_2_6_Setup.exe
+; Результат: installer\Output\PCCleaner_<версия>_Setup.exe (версия берётся из файла VERSION через build_installer.bat)
 
 #define AppName "PC Cleaner"
-#define AppVersion "2.6.0"
+; Версию передаёт build_installer.bat: ISCC /DAppVersion=... /DAppVerShort=...
+#ifndef AppVersion
+  #define AppVersion "2.7.0"
+#endif
+#ifndef AppVerShort
+  #define AppVerShort "2_7"
+#endif
 #define AppPublisher "Den4ik2442"
 #define AppExe "PCCleaner.exe"
 
@@ -19,7 +25,7 @@ DefaultDirName={autopf}\PCCleaner
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=Output
-OutputBaseFilename=PCCleaner_2_6_Setup
+OutputBaseFilename=PCCleaner_{#AppVerShort}_Setup
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}

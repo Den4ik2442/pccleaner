@@ -43,6 +43,10 @@ DEFAULTS: dict = {
     "update_repo": "Den4ik2442/pccleaner",
     "auto_check_updates": True,
     "last_update_check": "",
+    # 2.7: режим меню — "simple" (4 пункта) или "expert" (6 разделов со вкладками)
+    "ui_mode": "simple",
+    # 2.7: крупные файлы удаляются через Корзину (можно выключить в Настройках)
+    "recycle_delete": True,
 }
 
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -77,6 +81,10 @@ def sanitize(data: object) -> dict:
             out["update_repo"] = norm
     if isinstance(data.get("auto_check_updates"), bool):
         out["auto_check_updates"] = data["auto_check_updates"]
+    if isinstance(data.get("recycle_delete"), bool):
+        out["recycle_delete"] = data["recycle_delete"]
+    if data.get("ui_mode") in ("simple", "expert"):
+        out["ui_mode"] = data["ui_mode"]
     last = data.get("last_update_check")
     if isinstance(last, str) and len(last) <= 40:
         out["last_update_check"] = last

@@ -37,7 +37,7 @@ class CleanPage(Page):
         bar.pack(fill="x", pady=(0, S(12)))
         self.dry_var = tk.BooleanVar(value=False)
         kit.Check(bar, "Пробный режим — ничего не удалять", self.dry_var).pack(side="left")
-        self.permanent = tk.BooleanVar(value=False)
+        self.permanent = tk.BooleanVar(value=not self.app.settings.get("recycle_delete", True))
         kit.Check(bar, "Удалять сразу, минуя корзину", self.permanent, command=self._permanent_changed).pack(
             side="left", padx=(S(18), 0)
         )

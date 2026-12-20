@@ -358,7 +358,7 @@ def test_binary_values_survive_json_roundtrip():
 def test_version_and_selftest_include_module():
     from ui import app as ui_app
 
-    assert ui_app.APP_VERSION == "2.6.0"
+    assert ui_app.APP_VERSION == "2.7.0"
     assert ui_app.Win10OptPage in ui_app.PAGES
     names = [type(t).__name__ for t in []] or None
     del names
