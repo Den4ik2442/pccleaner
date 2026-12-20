@@ -5,7 +5,9 @@ from __future__ import annotations
 import tkinter as tk
 
 import hw_info as hw
-from ui import kit, theme
+import sysopt
+import winapi
+from ui import dialogs, kit, theme
 from ui.base import Page, autowrap
 from ui.theme import S
 
@@ -20,7 +22,7 @@ def _num(value, suffix: str = "") -> str:
 
 class HwInfoPage(Page):
     title = "Здоровье и ПК"
-    subtitle = "Состояние дисков по данным Windows (S.M.A.R.T.) и характеристики компьютера. Только чтение — ничего не меняется."  # noqa: E501
+    subtitle = "Состояние дисков по данным Windows (S.M.A.R.T.), оптимизация диска и характеристики компьютера."  # noqa: E501
     icon = "disk"
     group = "Очистка и диск"
 
@@ -46,6 +48,31 @@ class HwInfoPage(Page):
         self.disk_box = kit.Frame(disk_card.body)
         self.disk_box.pack(fill="x")
 
+
+        opt_card = kit.Card(body, pad=22)
+        opt_card.pack(fill="x", pady=(0, S(16)))
+        kit.Label(opt_card.body, "Оптимизация диска", font="h2").pack(anchor="w")
+        letters = [d[:1] for d in winapi.list_drives()] or ["C"]
+        self.letter = tk.StringVar(value=letters[0])
+        orow = kit.Frame(opt_card.body)
+        orow.pack(fill="x", pady=(S(6), 0))
+        ctl = kit.Frame(orow)
+        ctl.pack(side="right", padx=(S(16), 0))
+        kit.Segmented(ctl, [(x, f"{x}:") for x in letters[:5]], self.letter).pack(side="left", padx=(0, S(8)))
+        self.opt_btn = kit.Button(ctl, "Оптимизировать", command=self.optimize, style="primary", compact=True)
+        self.opt_btn.pack(side="left")
+        oleft = kit.Frame(orow)
+        oleft.pack(side="left", fill="x", expand=True)
+        od = kit.Label(
+            oleft,
+            "Встроенная утилита Windows: для SSD делает TRIM, для HDD — дефрагментацию. Может занять от минуты до часа.",
+            font="small", fg="muted", anchor="w", justify="left",
+        )  # noqa: E501
+        od.pack(fill="x")
+        autowrap(od)
+        self.opt_bar = kit.ProgressBar(opt_card.body, width=320, height=6)
+        self.opt_lbl = kit.Label(opt_card.body, "", font="small", fg="muted", anchor="w")
+
         sys_card = kit.Card(body, pad=22)
         sys_card.pack(fill="x", pady=(0, S(8)))
         kit.Label(sys_card.body, "О компьютере", font="h2").pack(anchor="w", pady=(0, S(8)))
@@ -55,7 +82,7 @@ class HwInfoPage(Page):
         self.sys_note.pack(anchor="w")
 
     def busy_widgets(self) -> list:
-        return [self.refresh_btn, self.copy_btn]
+        return [self.refresh_btn, self.copy_btn, self.opt_btn]
 
     def on_show(self) -> None:
         if not self.loaded and not self.app.busy:
@@ -124,6 +151,36 @@ class HwInfoPage(Page):
         if rows and data.get("system_error"):
             kit.Label(self.sys_box, data["system_error"], font="small", fg="muted").pack(anchor="w", pady=(S(8), 0))
         self.app.set_status("Сведения о компьютере прочитаны.")
+
+
+    def optimize(self) -> None:
+        letter = self.letter.get()
+        if self.app.busy or not dialogs.confirm(
+            self.app,
+            f"Оптимизировать диск {letter}:?",
+            "Может занять от минуты до часа. Windows может спросить разрешение.",
+            ok="Начать",
+        ):
+            return
+        admin, runner = self.app.is_admin, self.app.prog_runner
+
+        def work(cancel, progress):
+            kind = sysopt.disk_type(letter, runner)
+            progress(0, 0, f"Оптимизирую {letter}: ({kind or 'тип не определён'})…")
+            return kind, sysopt.optimize_disk(letter, admin, cancel=cancel)
+
+        def done(res) -> None:
+            kind, err = res
+            self.opt_bar.stop()
+            self.opt_bar.pack_forget()
+            text = f"Не удалось: {err}" if err else f"Диск {letter}: ({kind or 'тип не определён'}) оптимизирован."
+            self.opt_lbl.configure(text=text)
+            self.opt_lbl.pack(anchor="w", pady=(S(4), 0))
+            self.app.set_status(text)
+
+        if self.app.run_task(work, done, "Определяю тип диска…"):
+            self.opt_bar.pack(anchor="w", pady=(S(8), S(2)))
+            self.opt_bar.start()
 
     def copy_config(self) -> None:
         if not self.data:

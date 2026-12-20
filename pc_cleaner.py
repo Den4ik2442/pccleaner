@@ -101,6 +101,7 @@ SELFTEST_MODULES = (
     "hw_info",
     "app_installer",
     "ui.page_hw_info",
+    "ui.page_power",
     "ui.page_app_installer",
 )
 

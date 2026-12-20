@@ -78,7 +78,7 @@ def test_sysopt_commands_and_validation():
         return 0, "SSD"
 
     assert sysopt.disk_type("C", runner) == "SSD"
-    assert sysopt.disk_type("C:\; calc", runner) == ""
+    assert sysopt.disk_type(r"C:\; calc", runner) == ""
     assert sysopt.set_run_at_startup(True, ["C:\\App\\PCCleaner.exe", "--tray"], runner)
     assert '"C:\\App\\PCCleaner.exe" "--tray"' in seen[-1]
     assert sysopt.set_run_at_startup(False, [], runner) and seen[-1][1] == "delete"

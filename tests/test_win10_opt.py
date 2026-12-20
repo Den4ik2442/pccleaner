@@ -173,7 +173,7 @@ def test_presets():
                       "optimize_pagefile"):  # fmt: skip
         assert untouched not in safe
     assert opt.preset_ids(opt.PRESET_NONE) == []
-    assert opt.PRESETS[opt.PRESET_RECOMMENDED][0] == "Слабый ПК + HDD (рекомендуется)"
+    assert opt.PRESETS[opt.PRESET_RECOMMENDED][0] == "Слабый ПК + HDD (Win10)"
 
 
 def test_optional_hardware_tweaks_are_labelled():
@@ -358,7 +358,7 @@ def test_binary_values_survive_json_roundtrip():
 def test_version_and_selftest_include_module():
     from ui import app as ui_app
 
-    assert ui_app.APP_VERSION == "2.8.0"
+    assert ui_app.APP_VERSION == "2.9.0"
     assert ui_app.Win10OptPage in ui_app.PAGES
     names = [type(t).__name__ for t in []] or None
     del names
@@ -403,7 +403,7 @@ def test_page_presets_apply_and_rollback_in_window(env, tmp_path, monkeypatch):
         a.select_tab(Win10OptPage)
         pump()
         assert page.loaded
-        assert page.selected() == opt.preset_ids(opt.PRESET_RECOMMENDED)
+        assert set(page.selected()) == set(opt.preset_ids(opt.PRESET_SAFE))
         page.use_preset(opt.PRESET_SAFE)
         assert set(page.selected()) == set(opt.preset_ids(opt.PRESET_SAFE))
         page.use_preset(opt.PRESET_NONE)
@@ -424,3 +424,48 @@ def test_page_presets_apply_and_rollback_in_window(env, tmp_path, monkeypatch):
         dialogs.responder = None
         dialogs.LOG.clear()
         a.destroy()
+
+
+# ------------------------------------------------------------------ 2.9: профиль ПК
+class ProfileSystem(FakeSystem):
+    def __init__(self, build, media):
+        super().__init__()
+        self.build, self.media = build, media
+
+    def read(self, hive, key, name):
+        if name == "CurrentBuildNumber":
+            return (self.build, 1) if self.build else None
+        return super().read(hive, key, name)
+
+    def ps(self, script, timeout=120):
+        if "Get-PhysicalDisk" in script and "Get-Partition" in script:
+            return (0, self.media) if self.media else (0, "")
+        return super().ps(script, timeout)
+
+
+@pytest.mark.parametrize(
+    ("build", "media", "win", "disk", "preset"),
+    [
+        ("22631", "SSD|NVMe", "Windows 11", "SSD", opt.PRESET_WIN11_SSD),
+        ("19045", "HDD|SATA", "Windows 10", "HDD", opt.PRESET_RECOMMENDED),
+        ("19045", "SSD|SATA", "Windows 10", "SSD", opt.PRESET_WIN11_SSD),
+        ("26100", "HDD|SATA", "Windows 11", "HDD", opt.PRESET_RECOMMENDED),
+        ("22631", "Unspecified|NVMe", "Windows 11", "SSD", opt.PRESET_WIN11_SSD),
+        ("22631", "", "Windows 11", "неизвестно", opt.PRESET_SAFE),
+    ],
+)
+def test_detect_profile(build, media, win, disk, preset):
+    prof = opt.detect_profile(ProfileSystem(build, media))
+    assert (prof["windows"], prof["media"], prof["preset"]) == (win, disk, preset)
+    assert prof["text"].startswith(f"Определено: {win}")
+
+
+def test_detect_profile_non_windows():
+    prof = opt.detect_profile(opt.NullSystem())
+    assert prof["media"] == "неизвестно" and prof["preset"] == opt.PRESET_SAFE
+
+
+def test_win11_ssd_preset_contents():
+    ids = set(opt.preset_ids(opt.PRESET_WIN11_SSD))
+    assert "disable_delivery_opt" in ids and "disable_hibernation" in ids
+    assert not ids & {"disable_sysmain", "disable_wsearch", "visual_effects_perf", "disable_onedrive_autostart"}

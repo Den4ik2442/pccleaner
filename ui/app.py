@@ -31,6 +31,7 @@ from ui.page_history import HistoryPage
 from ui.page_hw_info import HwInfoPage
 from ui.page_memory import MemoryPage
 from ui.page_overview import OverviewPage
+from ui.page_power import PowerPage
 from ui.page_programs import ProgramsPage
 from ui.page_schedule import SchedulePage
 from ui.page_services import ServicesPage
@@ -69,13 +70,15 @@ EXPERT_SECTIONS: tuple[Section, ...] = (
     ),
     Section(
         "speed",
-        "Ускорение",
+        "Система",
         "compress",
         (
-            ("Оптимизация Win10", Win10OptPage),
+            ("Оптимизация", Win10OptPage),
             ("Автозагрузка", StartupPage),
             ("Память", MemoryPage),
             ("Сервисы", ServicesPage),
+            ("Питание и экран", PowerPage),
+            ("Расписание", SchedulePage),
         ),
     ),
     Section(
@@ -88,15 +91,13 @@ EXPERT_SECTIONS: tuple[Section, ...] = (
             ("Установщик", AppInstallerPage),
         ),
     ),
-    Section(
-        "journal", "Журнал", "history", (("Расписание", SchedulePage), ("История", HistoryPage), ("Советы", AdvicePage))
-    ),
+    Section("journal", "Журнал", "history", (("История", HistoryPage), ("Советы", AdvicePage))),
     Section("settings", "Настройки", "shield", (("Настройки", SettingsPage),)),
 )
 SIMPLE_SECTIONS: tuple[Section, ...] = (
     Section("overview", "Обзор", "overview", (("Обзор", OverviewPage),)),
     Section("clean", "Очистка", "clean", (("Очистка", CleanPage),)),
-    Section("speed", "Ускорение Win10", "compress", (("Оптимизация Win10", Win10OptPage),)),
+    Section("speed", "Оптимизация", "compress", (("Оптимизация", Win10OptPage),)),
     Section("settings", "Настройки", "shield", (("Настройки", SettingsPage),)),
 )
 PAGE_KEYS: dict[str, type] = {
@@ -114,6 +115,7 @@ PAGE_KEYS: dict[str, type] = {
     "settings": SettingsPage,
     "history": HistoryPage,
     "advice": AdvicePage,
+    "power": PowerPage,
     "hw_info": HwInfoPage,
     "installer": AppInstallerPage,
 }
@@ -153,6 +155,7 @@ PAGES = (
     SettingsPage,
     HwInfoPage,
     AppInstallerPage,
+    PowerPage,
 )
 
 C = theme.color
@@ -547,6 +550,9 @@ class App(tk.Tk):
                     except Exception as exc:
                         self._log_error()
                         dialogs.error(self, "Ошибка при показе результата", repr(exc))
+                elif msg[0] == "profile29":
+                    with contextlib.suppress(Exception):
+                        self.tab(Win10OptPage).apply_profile(msg[1])
                 elif msg[0] == "update":
                     with contextlib.suppress(Exception):
                         self._startup_update_result(msg[1])

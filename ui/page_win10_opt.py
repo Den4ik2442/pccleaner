@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+import threading
 import tkinter as tk
 
 import win10_opt as opt
@@ -24,9 +26,9 @@ PARTIAL_RU = "Частично"
 
 
 class Win10OptPage(Page):
-    title = "Оптимизация Win10"
+    title = "Оптимизация Windows"
     subtitle = (
-        "Настройки Windows 10 для слабого компьютера с жёстким диском (HDD): меньше фоновой нагрузки на диск, "
+        "Обратимые настройки Windows 10 и 11: меньше фоновой нагрузки на диск, "
         "процессор и память. Перед применением сохраняется резервная копия, изменения можно откатить."
     )
     icon = "compress"
@@ -36,6 +38,9 @@ class Win10OptPage(Page):
         self.statuses: dict[str, str] = {}
         self.loaded = False
         self.system = opt.default_system()
+        self.user_touched = False
+        self.profile: dict | None = None
+        self.profile_started = False
         preset = opt.preset_ids(opt.PRESET_RECOMMENDED)
         self.vars: dict[str, tk.BooleanVar] = {t.id: tk.BooleanVar(value=t.id in preset) for t in opt.TWEAKS}
         self.restore_var = tk.BooleanVar(value=True)
@@ -61,6 +66,10 @@ class Win10OptPage(Page):
         self.admin_holder.pack(side="right")
         self.count_lbl = kit.Label(card.body, "Статус ещё не проверен.", font="strong", anchor="w")
         self.count_lbl.pack(fill="x", pady=(S(6), S(4)))
+        self.profile_lbl = kit.Label(card.body, "Определяю версию Windows и тип системного диска C:…",
+                                     font="small", fg="accent", anchor="w", justify="left")  # noqa: E501
+        self.profile_lbl.pack(fill="x", pady=(0, S(4)))
+        autowrap(self.profile_lbl)
         note = kit.Label(
             card.body,
             "Защитник Windows остаётся включённым. Обновления Windows переводятся в ручной режим: система "
@@ -84,7 +93,7 @@ class Win10OptPage(Page):
         row.pack(fill="x")
         kit.Label(row, "Набор:", font="small", fg="muted").pack(side="left", padx=(0, S(8)))
         self.preset_btns = []
-        for key in (opt.PRESET_RECOMMENDED, opt.PRESET_SAFE, opt.PRESET_NONE):
+        for key in (opt.PRESET_RECOMMENDED, opt.PRESET_WIN11_SSD, opt.PRESET_SAFE, opt.PRESET_NONE):
             b = kit.Button(row, opt.PRESETS[key][0], command=lambda k=key: self.use_preset(k), style="secondary",
                            compact=True)  # fmt: skip
             b.pack(side="left", padx=(0, S(8)))
@@ -144,7 +153,7 @@ class Win10OptPage(Page):
                 holder.pack(side="right", padx=(S(8), 0))
                 self.pills[t.id] = holder
                 self._paint_pill(t.id)
-                kit.Check(line, t.title, self.vars[t.id], command=self._update_selected, font="strong").pack(
+                kit.Check(line, t.title, self.vars[t.id], command=self._user_toggled, font="strong").pack(
                     side="left", anchor="w"
                 )
                 desc = kit.Label(card.body, t.desc, font="small", fg="muted", anchor="w", justify="left")
@@ -200,10 +209,15 @@ class Win10OptPage(Page):
         self.log_text.configure(state="disabled")
         self.log_text.see("end")
 
+    def _user_toggled(self) -> None:
+        self.user_touched = True
+        self._update_selected()
+
     def selected(self) -> list[str]:
         return [t.id for t in opt.TWEAKS if self.vars[t.id].get()]
 
     def use_preset(self, key: str) -> None:
+        self.user_touched = True
         ids = set(opt.preset_ids(key))
         for t in opt.TWEAKS:
             self.vars[t.id].set(t.id in ids and self.statuses.get(t.id) != opt.UNSUPPORTED)
@@ -217,11 +231,41 @@ class Win10OptPage(Page):
         self._update_admin()
         if not self.loaded and not self.app.busy:
             self.check()
+        if not self.profile_started:
+            self.profile_started = True
+            self.detect_profile()
 
     def on_theme(self) -> None:
         self.log_text.configure(bg=C("card"), fg=C("muted"))
         for tid in self.pills:
             self._paint_pill(tid)
+
+    # ------------------------------------------------------------------ профиль ПК
+    def detect_profile(self) -> None:
+        """Фоново: версия Windows и тип диска C:. Результат приходит через очередь приложения."""
+        system = self.system
+
+        def work() -> None:
+            try:
+                prof = opt.detect_profile(system)
+            except Exception:  # noqa: BLE001
+                prof = None
+            with contextlib.suppress(Exception):
+                self.app.q.put(("profile29", prof))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def apply_profile(self, prof: dict | None) -> None:
+        if not prof:
+            self.profile_lbl.configure(text="Не удалось определить версию Windows и тип системного диска.")
+            return
+        self.profile = prof
+        self.profile_lbl.configure(text=prof["text"])
+        if not self.user_touched:
+            ids = set(opt.preset_ids(prof["preset"]))
+            for t in opt.TWEAKS:
+                self.vars[t.id].set(t.id in ids and self.statuses.get(t.id) != opt.UNSUPPORTED)
+            self._update_selected()
 
     # ------------------------------------------------------------------ проверка
     def check(self) -> None:
@@ -305,7 +349,7 @@ class Win10OptPage(Page):
             body += "\n\nПропущено:\n" + "\n".join(
                 f"• {opt.TWEAK_BY_ID[i].title if i in opt.TWEAK_BY_ID else ''}: {e}" for i, e in res["skipped"]
             )
-        dialogs.report(self.app, "Оптимизация Windows 10", body)
+        dialogs.report(self.app, "Оптимизация Windows", body)
         self.loaded = False
         if not self.app.busy:
             self.check()

@@ -667,11 +667,8 @@ class Scrollbar(tk.Canvas):
     def set(self, first: str | float, last: str | float) -> None:
         self._first, self._last = float(first), float(last)
         full = self._first <= 0.0 and self._last >= 1.0
-        if self.winfo_manager() == "grid":
-            if full:
-                self.grid_remove()
-            else:
-                self.grid()
+        # 2.9: полоса всегда занимает своё место (только не рисуется), иначе её появление/скрытие
+        # меняет ширину холста на 12 px и вместе с autowrap даёт бесконечный цикл <Configure>.
         self._paint()
 
     def _thumb(self) -> tuple[int, int]:

@@ -1,4 +1,4 @@
-"""Страница «Настройки» (2.7): четыре аккуратные карточки со строками «подпись слева — элемент справа»."""
+"""Страница «Настройки» (2.9): три аккуратные карточки со строками «подпись слева — элемент справа»."""
 
 from __future__ import annotations
 
@@ -8,14 +8,11 @@ import tkinter as tk
 
 import sysopt
 import updater
-import win10_opt
 import winapi
 from cleaner_core import format_size
 from ui import dialogs, kit, theme
 from ui.base import Page, autowrap
 from ui.theme import S
-
-HIGH_PERF = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
 
 
 class SettingsPage(Page):
@@ -78,81 +75,13 @@ class SettingsPage(Page):
         # 2. Обновления программы
         self._build_updates()
 
-        # 3. Питание и экран
-        power = self._card("Питание и экран")
-        self.power_var = tk.StringVar(value="")
+        # 3. Журналы и резервные копии
+        logs = self._card("Журналы и резервные копии")
         self._row(
-            power,
-            "Схема питания",
-            "«Высокая производительность» ускоряет слабый процессор, «Экономия» бережёт батарею.",
-            lambda p: kit.Segmented(
-                p,
-                [(sysopt.SAVER, "Экономия"), (sysopt.BALANCED, "Сбалансированная"), (HIGH_PERF, "Производительность")],
-                self.power_var,
-                command=self.apply_power,
-            ),
-        )
-        self._divider(power)
-        self.sleep = tk.StringVar(value="")
-        self._row(
-            power,
-            "Сон",
-            "Через сколько простоя компьютер засыпает.",
-            lambda p: kit.Segmented(p, list(sysopt.SLEEP_CHOICES), self.sleep, command=self.apply_sleep),
-        )
-        self._divider(power)
-        self.hib_var = tk.BooleanVar(value=False)
-        self._row(
-            power,
-            "Гибернация",
-            "Сохраняет состояние на диск при выключении. Выключенная освобождает 2–4 ГБ на диске C:.",
-            lambda p: kit.Switch(p, self.hib_var, command=self.toggle_hibernate),
-        )
-        self._divider(power)
-        self.bright = tk.StringVar(value="")
-        self.bright_row = self._row(
-            power,
-            "Яркость экрана",
-            "Доступно на ноутбуках со встроенным экраном.",
-            lambda p: kit.Segmented(
-                p, [(str(v), f"{v}%") for v in (25, 50, 75, 100)], self.bright, command=self.apply_brightness
-            ),
-        )
-        self.bright_seg = self.bright_row.control
-
-        # 4. Диск и диагностика
-        disk = self._card("Диск и диагностика")
-        letters = [d[:1] for d in winapi.list_drives()] or ["C"]
-        self.letter = tk.StringVar(value=letters[0])
-
-        def disk_ctl(p):
-            f = kit.Frame(p)
-            kit.Segmented(f, [(x, f"{x}:") for x in letters[:5]], self.letter).pack(side="left", padx=(0, S(8)))
-            self.opt_btn = kit.Button(f, "Оптимизировать", command=self.optimize, style="primary", compact=True)
-            self.opt_btn.pack(side="left")
-            return f
-
-        self._row(
-            disk,
-            "Оптимизация диска",
-            "Встроенная утилита Windows: для SSD делает TRIM, для HDD — дефрагментацию.",
-            disk_ctl,
-        )
-        self.opt_bar = kit.ProgressBar(disk, width=320, height=6)
-        self.opt_lbl = kit.Label(disk, "", font="small", fg="muted", anchor="w")
-        self._divider(disk)
-        self._row(
-            disk,
-            "Журналы и резервные копии",
+            logs,
+            "Папка журналов и резервных копий",
             self.app.env.log_dir or "путь неизвестен",
             lambda p: kit.Button(p, "Открыть папку", command=self.open_logs, style="secondary", compact=True),
-        )
-        self._divider(disk)
-        self._row(
-            disk,
-            "Автозагрузка Windows",
-            "Полный список программ, которые запускаются вместе с Windows.",
-            lambda p: kit.Button(p, "Открыть список", command=self.open_startup, style="secondary", compact=True),
         )
 
     def _card(self, title: str) -> kit.Frame:
@@ -418,12 +347,9 @@ class SettingsPage(Page):
             self.app.tab(CleanPage).permanent.set(not on)
         self.app.set_status("Крупные файлы будут уходить в Корзину." if on else "Крупные файлы будут удаляться сразу.")
 
-    def open_startup(self) -> None:
-        self.app.show_page("startup")
-
     # ------------------------------------------------------------ прочее
     def busy_widgets(self) -> list:
-        return [self.opt_btn, self.upd_check_btn, self.upd_install_btn]
+        return [self.upd_check_btn, self.upd_install_btn]
 
     def on_show(self) -> None:
         self.theme_var.set(theme.mode())
@@ -437,30 +363,10 @@ class SettingsPage(Page):
         )
         if not self.app.busy:
             runner = self.app.prog_runner
+            self.app.run_task(lambda c, p: sysopt.runs_at_startup(runner), self._loaded, "Читаю настройки…")
 
-            def work(cancel, progress):
-                return (
-                    sysopt.runs_at_startup(runner),
-                    sysopt.get_brightness(runner),
-                    sysopt.power_scheme(runner)[0],
-                    win10_opt.hibernate_enabled(win10_opt.default_system()),
-                )
-
-            self.app.run_task(work, self._loaded, "Читаю настройки Windows…")
-
-    def _loaded(self, res) -> None:
-        runs, bright, scheme, hib = res
+    def _loaded(self, runs) -> None:
         self.run_var.set(runs)
-        if scheme:
-            self.power_var.set(scheme.lower())
-        if hib is not None:
-            self.hib_var.set(bool(hib))
-        if bright is None:
-            self.bright_row.desc.configure(text="Этот экран не даёт управлять яркостью из Windows (обычно монитор ПК).")
-            self.bright_seg.pack_forget()
-        else:
-            nearest = min((25, 50, 75, 100), key=lambda v: abs(v - bright))
-            self.bright.set(str(nearest))
         self.app.set_status("Настройки прочитаны.")
 
     def empty_bin(self) -> None:
@@ -469,63 +375,6 @@ class SettingsPage(Page):
             ok = self.app.platform.recycle_empty()
             self.app.set_status("Корзина очищена." if ok else "Не удалось очистить корзину.")
             self.on_show()
-
-    def apply_power(self) -> None:
-        guid = self.power_var.get()
-        ok = sysopt.set_power_scheme(guid, self.app.prog_runner)
-        self.app.set_status("Схема питания изменена." if ok else "Не удалось изменить схему питания.")
-
-    def apply_sleep(self) -> None:
-        if not self.sleep.get():
-            return
-        ok = sysopt.set_sleep_minutes(int(self.sleep.get()), self.app.prog_runner)
-        self.app.set_status("Таймер сна изменён." if ok else "Не удалось изменить таймер сна.")
-
-    def apply_brightness(self) -> None:
-        if not self.bright.get():
-            return
-        ok = sysopt.set_brightness(int(self.bright.get()), self.app.prog_runner)
-        self.app.set_status("Яркость изменена." if ok else "Не удалось изменить яркость.")
-
-    def toggle_hibernate(self) -> None:
-        if self.app.busy:
-            self.hib_var.set(not self.hib_var.get())
-            return
-        admin, on = self.app.is_admin, bool(self.hib_var.get())
-
-        def done(err) -> None:
-            if err:
-                self.hib_var.set(not on)
-            self.app.set_status(
-                f"Гибернация: {err}" if err else ("Гибернация включена." if on else "Гибернация выключена.")
-            )
-
-        self.app.run_task(lambda c, p: sysopt.set_hibernate(on, admin), done, "Меняю гибернацию…")
-
-    def optimize(self) -> None:
-        letter = self.letter.get()
-        if self.app.busy or not dialogs.confirm(self.app, f"Оптимизировать диск {letter}:?", "Может занять от минуты "
-                                                "до часа. Windows может спросить разрешение.", ok="Начать"):  # fmt: skip
-            return
-        admin, runner = self.app.is_admin, self.app.prog_runner
-
-        def work(cancel, progress):
-            kind = sysopt.disk_type(letter, runner)
-            progress(0, 0, f"Оптимизирую {letter}: ({kind or 'тип не определён'})…")
-            return kind, sysopt.optimize_disk(letter, admin, cancel=cancel)
-
-        def done(res) -> None:
-            kind, err = res
-            self.opt_bar.stop()
-            self.opt_bar.pack_forget()
-            text = f"Не удалось: {err}" if err else f"Диск {letter}: ({kind or 'тип не определён'}) оптимизирован."
-            self.opt_lbl.configure(text=text)
-            self.opt_lbl.pack(anchor="w", pady=(S(4), 0))
-            self.app.set_status(text)
-
-        if self.app.run_task(work, done, "Определяю тип диска…"):
-            self.opt_bar.pack(anchor="w", pady=(S(4), S(6)))
-            self.opt_bar.start()
 
     def open_logs(self) -> None:
         folder = self.app.env.log_dir

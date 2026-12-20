@@ -16,10 +16,10 @@ def test_version_file_is_single_source():
     import version
     from ui import app as ui_app
 
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.8.0"
-    assert version.VERSION == "2.8.0"
-    assert ui_app.APP_VERSION == "2.8.0"
-    assert "(2, 8, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.9.0"
+    assert version.VERSION == "2.9.0"
+    assert ui_app.APP_VERSION == "2.9.0"
+    assert "(2, 9, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
     assert '("VERSION", ".")' in (ROOT / "PCCleaner.spec").read_text(encoding="utf-8")
     bat = (ROOT / "build_installer.bat").read_text(encoding="utf-8")
     assert "VERSION" in bat and "/DAppVersion=%VER%" in bat and "%VER%" in bat
@@ -42,18 +42,18 @@ def test_ui_mode_setting_default_and_sanitize(tmp_path):
 def test_sections_definition():
     from ui import app as a
 
-    assert [s.title for s in a.SIMPLE_SECTIONS] == ["Обзор", "Очистка", "Ускорение Win10", "Настройки"]
+    assert [s.title for s in a.SIMPLE_SECTIONS] == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
     assert all(len(s.pages) == 1 for s in a.SIMPLE_SECTIONS)
     assert [s.title for s in a.EXPERT_SECTIONS] == [
         "Обзор",
         "Очистка и диск",
-        "Ускорение",
+        "Система",
         "Программы",
         "Журнал",
         "Настройки",
     ]
     expert_pages = {c for s in a.EXPERT_SECTIONS for _l, c in s.pages}
-    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 16
+    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 17
     assert set(a.PAGE_KEYS.values()) == set(a.PAGES)
 
 
@@ -89,7 +89,7 @@ def nav_titles(a):
 def test_simple_mode_default_four_items(app):
     pump(app)
     assert app.ui_mode == "simple"
-    assert nav_titles(app) == ["Обзор", "Очистка", "Ускорение Win10", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
     assert app.subtabs is None  # в простом режиме вкладок нет
 
 
@@ -98,7 +98,7 @@ def test_expert_mode_six_sections_and_all_pages_reachable(app):
 
     app.set_ui_mode("expert")
     pump(app)
-    assert nav_titles(app) == ["Обзор", "Очистка и диск", "Ускорение", "Программы", "Журнал", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка и диск", "Система", "Программы", "Журнал", "Настройки"]
     for key, cls in PAGE_KEYS.items():
         app.show_page(key)
         pump(app, 4)
@@ -141,7 +141,7 @@ def test_mode_toggle_persists_and_falls_back(app):
     pump(app)
     app.set_ui_mode("simple")
     pump(app)
-    assert nav_titles(app) == ["Обзор", "Очистка", "Ускорение Win10", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
     assert type(app.current).__name__ == "OverviewPage"  # «История» в простом режиме не показывается
     assert cfg.load(app.settings_file)["ui_mode"] == "simple"
     app.set_ui_mode("expert")
@@ -168,7 +168,7 @@ def test_settings_page_has_four_cards_and_controls(app):
         return out
 
     labels = texts(p.sf.inner)
-    for title in ("Интерфейс и поведение", "Обновления программы", "Питание и экран", "Диск и диагностика"):
+    for title in ("Интерфейс и поведение", "Обновления программы", "Журналы и резервные копии"):
         assert title in labels
     assert "Режим меню" in labels and "Источник обновлений" in labels
     assert not p.source_box.winfo_ismapped()
@@ -179,3 +179,18 @@ def test_settings_page_has_four_cards_and_controls(app):
     p.apply_menu_mode()
     pump(app)
     assert app.ui_mode == "expert" and len(app.section_nav) == 6
+
+
+def test_29_settings_only_app_settings_and_moves(app):
+    from ui.app import HwInfoPage, PowerPage, SettingsPage
+
+    def texts(w):
+        out = [str(w.cget("text"))] if w.winfo_class() == "Label" else []
+        for c in w.winfo_children():
+            out += texts(c)
+        return out
+
+    s = texts(app.tab(SettingsPage).sf.inner)
+    assert not {"Питание и экран", "Оптимизация диска", "Диск и диагностика"} & set(s)
+    assert "Оптимизация диска" in texts(app.tab(HwInfoPage).sf.inner)
+    assert PowerPage.title == "Питание и экран"

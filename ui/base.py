@@ -65,4 +65,13 @@ def table_card(parent, columns, tree_col=None, selectmode="browse"):
 
 def autowrap(label, pad: int = 0) -> None:
     """Переносить текст подписи по ширине её контейнера."""
-    label.bind("<Configure>", lambda e: label.configure(wraplength=max(120, e.width - pad)), add="+")
+    last = [-1, -1]
+
+    def on_configure(e) -> None:
+        want = max(120, e.width - pad)
+        if want in last:
+            return
+        last[0], last[1] = last[1], want
+        label.configure(wraplength=want)
+
+    label.bind("<Configure>", on_configure, add="+")

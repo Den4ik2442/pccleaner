@@ -650,9 +650,10 @@ GROUPS: tuple[str, ...] = tuple(dict.fromkeys(t.group for t in TWEAKS))
 
 PRESET_RECOMMENDED = "recommended"
 PRESET_SAFE = "safe"
+PRESET_WIN11_SSD = "win11_ssd"
 PRESET_NONE = "none"
 PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
-    PRESET_RECOMMENDED: ("Слабый ПК + HDD (рекомендуется)", tuple(t.id for t in TWEAKS)),
+    PRESET_RECOMMENDED: ("Слабый ПК + HDD (Win10)", tuple(t.id for t in TWEAKS)),
     PRESET_SAFE: (
         "Только безопасный минимум",
         (
@@ -666,8 +667,90 @@ PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
             "wu_manual_mode",
         ),
     ),
+    PRESET_WIN11_SSD: (
+        "ПК с SSD (Win10/11)",
+        (
+            "disable_delivery_opt",
+            "disable_hibernation",
+            "disable_widgets_tips",
+            "disable_bg_apps",
+            "disable_telemetry",
+            "disable_game_dvr",
+            "wu_manual_mode",
+            "disable_unused_sys_services",
+            "disable_xbox_services",
+        ),
+    ),
     PRESET_NONE: ("Снять все", ()),
 }
+
+
+SYSTEM_MEDIA_PS = (
+    "$ErrorActionPreference='SilentlyContinue'; "
+    "$n = (Get-Partition -DriveLetter C | Select-Object -First 1).DiskNumber; "
+    "if ($n -ne $null) { (Get-PhysicalDisk | Where-Object { [int]$_.DeviceId -eq [int]$n } | "
+    "Select-Object -First 1 | ForEach-Object { \"$($_.MediaType)|$($_.BusType)\" }) }"
+)
+
+
+def windows_version_name(build: int | None) -> str:
+    if not build:
+        return "неизвестно"
+    return "Windows 11" if build >= 22000 else "Windows 10"
+
+
+def _windows_build(system: System) -> int | None:
+    if not getattr(system, "windows", True):
+        return None
+    got = system.read(HKLM, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber")
+    try:
+        if got and got[0]:
+            return int(str(got[0]).strip())
+    except (TypeError, ValueError):
+        pass
+    try:
+        return int(sys.getwindowsversion().build)  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def system_drive_media(system: System) -> str:
+    """Тип физического диска, на котором лежит системный раздел C: («SSD», «HDD» или «неизвестно»)."""
+    if not getattr(system, "windows", True):
+        return "неизвестно"
+    try:
+        code, out = system.ps(SYSTEM_MEDIA_PS, 40)
+    except Exception:  # noqa: BLE001
+        return "неизвестно"
+    text = (out or "").strip().upper()
+    if code != 0 or not text:
+        return "неизвестно"
+    media, _sep, bus = text.partition("|")
+    if "SSD" in media:
+        return "SSD"
+    if "HDD" in media:
+        return "HDD"
+    if "NVME" in bus:
+        return "SSD"
+    return "неизвестно"
+
+
+def detect_profile(system: System) -> dict:
+    """Windows 10/11, тип системного диска C: и рекомендуемый набор оптимизации."""
+    build = _windows_build(system)
+    media = system_drive_media(system)
+    if media == "SSD":
+        preset = PRESET_WIN11_SSD
+    elif media == "HDD":
+        preset = PRESET_RECOMMENDED
+    else:
+        preset = PRESET_SAFE
+    win = windows_version_name(build)
+    if media == "неизвестно":
+        text = f"Определено: {win}, системный диск C: — тип неизвестен · рекомендован набор «{PRESETS[preset][0]}»"
+    else:
+        text = f"Определено: {win}, системный диск C: — {media} · рекомендован набор «{PRESETS[preset][0]}»"
+    return {"windows": win, "build": build, "media": media, "preset": preset, "text": text}
 
 
 def preset_ids(name: str) -> list[str]:
