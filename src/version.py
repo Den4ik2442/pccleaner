@@ -15,6 +15,7 @@ def _candidates() -> list[str]:
     if base:
         out.append(os.path.join(base, "VERSION"))
     out.append(os.path.join(here, "VERSION"))
+    out.append(os.path.join(os.path.dirname(here), "VERSION"))
     out.append(os.path.join(os.path.dirname(sys.executable), "VERSION"))
     return out
 

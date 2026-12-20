@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Сборка: build_exe.bat  (или: py -3 -m PyInstaller --noconfirm --clean PCCleaner.spec)
+# Сборка: build_exe.bat  (или: py -3 -m PyInstaller --noconfirm --clean scripts\PCCleaner.spec)
 # onedir, без консоли, без UPX (UPX часто вызывает ложные срабатывания антивирусов).
 #
 # ssl/_ssl нельзя исключать: раздел «Драйверы» ходит к официальным сервисам NVIDIA по HTTPS.
@@ -8,6 +8,13 @@
 
 import os
 import sys
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+
+
+def _r(*p):
+    return os.path.join(ROOT, *p)
+
 
 def _ssl_binaries():
     """_ssl.pyd, libssl и libcrypto: в Python 3.15 они лежат в DLLs\\ рядом с python.exe."""
@@ -37,16 +44,16 @@ def _ssl_binaries():
 
 
 a = Analysis(
-    ["pc_cleaner.py"],
-    pathex=["."],
+    [_r("pc_cleaner.py")],
+    pathex=[ROOT, _r("src")],
     binaries=_ssl_binaries(),
     datas=[
-        ("assets/icon.ico", "assets"),
-        ("assets/icon.png", "assets"),
-        ("assets/logo-36.png", "assets"),
-        ("assets/logo-48.png", "assets"),
-        ("assets/logo-72.png", "assets"),
-        ("VERSION", "."),
+        (_r("assets", "icon.ico"), "assets"),
+        (_r("assets", "icon.png"), "assets"),
+        (_r("assets", "logo-36.png"), "assets"),
+        (_r("assets", "logo-48.png"), "assets"),
+        (_r("assets", "logo-72.png"), "assets"),
+        (_r("VERSION"), "."),
     ],
     hiddenimports=["ssl", "_ssl"],
     hookspath=[],
@@ -68,8 +75,8 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,  # --noconsole
-    version="version_info.txt",
-    icon="assets/icon.ico",
+    version=_r("scripts", "version_info.txt"),
+    icon=_r("assets", "icon.ico"),
 )
 
 coll = COLLECT(

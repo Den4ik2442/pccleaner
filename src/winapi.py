@@ -423,7 +423,7 @@ def self_command(gui: bool = True) -> tuple[str, list[str]]:
     return build_self_command(
         frozen=bool(getattr(sys, "frozen", False)),
         executable=sys.executable,
-        script=os.path.join(os.path.dirname(os.path.abspath(__file__)), "pc_cleaner.py"),
+        script=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pc_cleaner.py"),
         prefer_windowless=gui,
     )
 

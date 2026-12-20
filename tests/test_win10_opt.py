@@ -232,7 +232,7 @@ def test_remove_bloatware_keeps_calculator_photos_store(fake):
 
 
 def test_source_has_no_defender_disable_commands():
-    text = (ROOT / "win10_opt.py").read_text(encoding="utf-8").lower()
+    text = (ROOT / "src" / "win10_opt.py").read_text(encoding="utf-8").lower()
     for bad in ("disableantispyware", "set-mppreference", "tamperprotection"):
         assert bad not in text
 

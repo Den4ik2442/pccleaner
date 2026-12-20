@@ -55,7 +55,7 @@ def main() -> int:
         return 1
     nums = [int(p) for p in parts] + [0] * (3 - len(parts))
     text = TEMPLATE.format(a=nums[0], b=nums[1], c=nums[2], v=".".join(str(n) for n in nums))
-    with open(os.path.join(ROOT, "version_info.txt"), "w", encoding="utf-8", newline="\n") as fh:
+    with open(os.path.join(ROOT, "scripts", "version_info.txt"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     if "--short" in sys.argv:
         sys.stdout.write("_".join(str(n) for n in nums[:2]) + "\n")

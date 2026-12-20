@@ -7,16 +7,17 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = [".", "src"]
 
 [tool.ruff.lint.per-file-ignores]
 # таблицы базы знаний: длинные строки читаются лучше целиком
-"advisor.py" = ["E501"]
+"src/advisor.py" = ["E501"]
 # встроенные скрипты PowerShell длинными строками
-"drivers.py" = ["E501"]
-"removal.py" = ["E501"]
-"deep.py" = ["E501"]
+"src/drivers.py" = ["E501"]
+"src/removal.py" = ["E501"]
+"src/deep.py" = ["E501"]
 "ui/page_programs.py" = ["E501"]
-"discovery.py" = ["E501"]
+"src/discovery.py" = ["E501"]
 "tools/make_screenshots.py" = ["E501"]
 "tests/test_full_uninstall.py" = ["E501"]
 "tests/test_programs.py" = ["E501"]

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 if /i "%~1"=="/nopause" set "NOPAUSE=1"
 
@@ -21,7 +21,7 @@ if errorlevel 1 goto :fail
 echo [2/4] Building with PyInstaller (onedir, noconsole, no UPX, icon). Version comes from VERSION file...
 %PY% tools\make_version_info.py
 if errorlevel 1 goto :fail
-%PY% -m PyInstaller --noconfirm --clean PCCleaner.spec
+%PY% -m PyInstaller --noconfirm --clean scripts\PCCleaner.spec
 if errorlevel 1 goto :fail
 
 echo [3/4] Self-test (import all modules including ssl)...

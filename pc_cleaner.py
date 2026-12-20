@@ -11,6 +11,9 @@ from __future__ import annotations
 import os
 import sys
 
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
 
 def _null_stream():
     return open(os.devnull, "w", encoding="utf-8", errors="replace")  # noqa: SIM115

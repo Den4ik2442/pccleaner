@@ -19,9 +19,9 @@ def test_version_file_is_single_source():
     assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.9.0"
     assert version.VERSION == "2.9.0"
     assert ui_app.APP_VERSION == "2.9.0"
-    assert "(2, 9, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
-    assert '("VERSION", ".")' in (ROOT / "PCCleaner.spec").read_text(encoding="utf-8")
-    bat = (ROOT / "build_installer.bat").read_text(encoding="utf-8")
+    assert "(2, 9, 0, 0)" in (ROOT / "scripts" / "version_info.txt").read_text(encoding="utf-8")
+    assert '(_r("VERSION"), ".")' in (ROOT / "scripts" / "PCCleaner.spec").read_text(encoding="utf-8")
+    bat = (ROOT / "scripts" / "build_installer.bat").read_text(encoding="utf-8")
     assert "VERSION" in bat and "/DAppVersion=%VER%" in bat and "%VER%" in bat
     iss = (ROOT / "installer" / "PCCleaner.iss").read_text(encoding="utf-8-sig")
     assert "#ifndef AppVersion" in iss and "PCCleaner_{#AppVerShort}_Setup" in iss

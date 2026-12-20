@@ -41,25 +41,11 @@
 
 | | |
 |---|---|
-| ![Обзор](docs/screenshots/02-overview.png) **Обзор** | ![Очистка](docs/screenshots/03-clean.png) **Очистка** |
-| ![Анализ диска](docs/screenshots/06-disk.png) **Анализ диска** | ![Дубликаты](docs/screenshots/05-duplicates.png) **Дубликаты** |
-| ![Память](docs/screenshots/07-memory.png) **Память** | ![История](docs/screenshots/10-history.png) **История** |
-| ![Большие файлы](docs/screenshots/04-large-files.png) **Большие файлы (до 2.5)** | ![Автозагрузка](docs/screenshots/08-startup.png) **Автозагрузка** |
-| ![Расписание](docs/screenshots/09-schedule.png) **Расписание** | ![Советы](docs/screenshots/11-advice.png) **Советы** |
-| ![Подтверждение](docs/screenshots/12-dialog-confirm.png) **Подтверждение** | ![Отчёт](docs/screenshots/14-dialog-report.png) **Отчёт** |
-| ![Программы](docs/screenshots/16-programs.png) **Программы** | ![Остатки](docs/screenshots/18-programs-leftovers.png) **Остатки после удаления** |
-| ![Удаление](docs/screenshots/17-programs-confirm.png) **Удаление программы** | ![Магазин](docs/screenshots/19-programs-store.png) **Приложения Магазина** |
-| ![Драйверы](docs/screenshots/20-drivers-start.png) **Драйверы: проверка в один клик** | ![Сканирование](docs/screenshots/21-drivers-scanning.png) **Сканирование** |
-| ![Устаревшие](docs/screenshots/22-drivers-outdated.png) **Найденные обновления** | ![Установка](docs/screenshots/23-drivers-installing.png) **Установка с прогрессом** |
-| ![Проблемы](docs/screenshots/24-drivers-problems.png) **Проблемные устройства** | ![Копии](docs/screenshots/25-drivers-backup.png) **Резервные копии и восстановление** |
 
 Светлая тема (переключатель «Тёмная тема» в «Настройках»):
 
 | | |
 |---|---|
-| ![Обзор, светлая](docs/screenshots/02-overview-light.png) **Обзор** | ![Анализ диска, светлая](docs/screenshots/06-disk-light.png) **Анализ диска** |
-| ![Программы, светлая](docs/screenshots/16-programs-light.png) **Программы** | ![Очистка, светлая](docs/screenshots/03-clean-light.png) **Очистка** |
-| ![Драйверы, светлая](docs/screenshots/20-drivers-start-light.png) **Драйверы** | ![Устаревшие, светлая](docs/screenshots/22-drivers-outdated-light.png) **Найденные обновления** |
 
 *Скриншоты сделаны на демо-данных (`tools/make_screenshots.py`), поэтому в путях видны временные папки.
 На Windows шрифт Segoe UI Variable, на скриншотах (Linux) подставлен запасной.*
@@ -338,9 +324,9 @@ build_installer.bat            :: сборка + установщик installer\
 
 Без Inno Setup можно воспользоваться `INSTALL.bat`: он собирает exe и копирует его в `Program Files` с ярлыками.
 
-Сборка использует `PCCleaner.spec`: onedir, без консоли, **без UPX**, иконка и версия 2.5.0. После сборки `build_exe.bat` сам запускает `PCCleaner.exe --selftest` (импорт всех модулей, включая `ssl`). Копируйте папку
+Сборка использует `scripts/PCCleaner.spec`: onedir, без консоли, **без UPX**, иконка и версия 2.5.0. После сборки `scripts/build_exe.bat` сам запускает `PCCleaner.exe --selftest` (импорт всех модулей, включая `ssl`). Копируйте папку
 `dist\PCCleaner` целиком. Если PyInstaller ещё не поддерживает вашу версию Python, соберите под Python 3.13:
-`py -3.13 -m pip install pyinstaller` и `py -3.13 -m PyInstaller PCCleaner.spec`.
+`py -3.13 -m pip install pyinstaller` и `py -3.13 -m PyInstaller scripts/PCCleaner.spec`.
 
 ## Проверка exe на VirusTotal и ложные срабатывания
 

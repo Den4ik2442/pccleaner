@@ -263,7 +263,7 @@ def test_selftest_and_installer_files_updated():
     assert "OutputBaseFilename=PCCleaner_{#AppVerShort}_Setup" in iss
     assert "RestartApplications=yes" in iss and "CloseApplications=yes" in iss
     assert "CloseApplicationsFilter=*.exe" in iss
-    bat = (ROOT / "build_installer.bat").read_text(encoding="utf-8")
+    bat = (ROOT / "scripts" / "build_installer.bat").read_text(encoding="utf-8")
     assert "updater.py --metadata" in bat and "2_5" not in bat
 
 
