@@ -106,6 +106,10 @@ SELFTEST_MODULES = (
     "ui.page_hw_info",
     "ui.page_power",
     "ui.page_app_installer",
+    "security_scanner",
+    "boot_analyzer",
+    "ui.page_security",
+    "ui.page_boot",
 )
 
 
@@ -174,7 +178,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    App().mainloop()
+    app = App()
+    if "--page" in argv:
+        idx = argv.index("--page")
+        if idx + 1 < len(argv):
+            target_page = argv[idx + 1]
+            app.after(150, lambda p=target_page: app.show_page(p))
+    app.mainloop()
     return 0
 
 

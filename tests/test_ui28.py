@@ -29,11 +29,11 @@ def test_new_pages_in_expert_sections(app):  # noqa: F811
     pump(app)
     assert type(app.current).__name__ == "AppInstallerPage"
     assert [lbl for _k, lbl in app.subtabs.values] == ["Программы", "Драйверы", "Установщик"]
-    assert len(app.section_nav) == 6
+    assert len(app.section_nav) == 7
     assert PAGE_KEYS["hw_info"] and PAGE_KEYS["installer"]
     app.set_ui_mode("simple")
     pump(app)
-    assert len(app.section_nav) == 4
+    assert len(app.section_nav) == 6
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])

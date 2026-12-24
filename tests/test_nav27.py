@@ -16,10 +16,10 @@ def test_version_file_is_single_source():
     import version
     from ui import app as ui_app
 
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.9.0"
-    assert version.VERSION == "2.9.0"
-    assert ui_app.APP_VERSION == "2.9.0"
-    assert "(2, 9, 0, 0)" in (ROOT / "scripts" / "version_info.txt").read_text(encoding="utf-8")
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "3.0.0"
+    assert version.VERSION == "3.0.0"
+    assert ui_app.APP_VERSION == "3.0.0"
+    assert "(3, 0, 0, 0)" in (ROOT / "scripts" / "version_info.txt").read_text(encoding="utf-8")
     assert '(_r("VERSION"), ".")' in (ROOT / "scripts" / "PCCleaner.spec").read_text(encoding="utf-8")
     bat = (ROOT / "scripts" / "build_installer.bat").read_text(encoding="utf-8")
     assert "VERSION" in bat and "/DAppVersion=%VER%" in bat and "%VER%" in bat
@@ -42,18 +42,19 @@ def test_ui_mode_setting_default_and_sanitize(tmp_path):
 def test_sections_definition():
     from ui import app as a
 
-    assert [s.title for s in a.SIMPLE_SECTIONS] == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
+    assert [s.title for s in a.SIMPLE_SECTIONS] == ["Обзор", "Очистка", "Безопасность", "Загрузка", "Оптимизация", "Настройки"]
     assert all(len(s.pages) == 1 for s in a.SIMPLE_SECTIONS)
     assert [s.title for s in a.EXPERT_SECTIONS] == [
         "Обзор",
         "Очистка и диск",
+        "Безопасность",
         "Система",
         "Программы",
         "Журнал",
         "Настройки",
     ]
     expert_pages = {c for s in a.EXPERT_SECTIONS for _l, c in s.pages}
-    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 17
+    assert expert_pages == set(a.PAGES) and len(a.PAGE_KEYS) == 19
     assert set(a.PAGE_KEYS.values()) == set(a.PAGES)
 
 
@@ -71,6 +72,7 @@ def app(env, tmp_path):
     from ui.app import App
 
     a = App(env, FakePlatform(), su.FakeRegistry(), schtasks_runner=lambda args: (1, ""), theme_mode="dark")
+    a.ps_runner = lambda _s, _t=25: (0, "{}")
     a.geometry("1180x800+0+0")
     yield a
     a.destroy()
@@ -89,7 +91,7 @@ def nav_titles(a):
 def test_simple_mode_default_four_items(app):
     pump(app)
     assert app.ui_mode == "simple"
-    assert nav_titles(app) == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка", "Безопасность", "Загрузка", "Оптимизация", "Настройки"]
     assert app.subtabs is None  # в простом режиме вкладок нет
 
 
@@ -98,7 +100,7 @@ def test_expert_mode_six_sections_and_all_pages_reachable(app):
 
     app.set_ui_mode("expert")
     pump(app)
-    assert nav_titles(app) == ["Обзор", "Очистка и диск", "Система", "Программы", "Журнал", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка и диск", "Безопасность", "Система", "Программы", "Журнал", "Настройки"]
     for key, cls in PAGE_KEYS.items():
         app.show_page(key)
         pump(app, 4)
@@ -141,13 +143,13 @@ def test_mode_toggle_persists_and_falls_back(app):
     pump(app)
     app.set_ui_mode("simple")
     pump(app)
-    assert nav_titles(app) == ["Обзор", "Очистка", "Оптимизация", "Настройки"]
+    assert nav_titles(app) == ["Обзор", "Очистка", "Безопасность", "Загрузка", "Оптимизация", "Настройки"]
     assert type(app.current).__name__ == "OverviewPage"  # «История» в простом режиме не показывается
     assert cfg.load(app.settings_file)["ui_mode"] == "simple"
     app.set_ui_mode("expert")
     app.set_theme("light")
     pump(app)
-    assert len(app.section_nav) == 6
+    assert len(app.section_nav) == 7
     app.set_theme("dark")
     pump(app)
 

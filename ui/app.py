@@ -23,6 +23,7 @@ from cleaner_core import Env
 from ui import dialogs, kit, raster, theme
 from ui.page_advice import AdvicePage
 from ui.page_app_installer import AppInstallerPage
+from ui.page_boot import BootPage
 from ui.page_clean import CleanPage
 from ui.page_disk import DiskPage
 from ui.page_drivers import DriversPage
@@ -34,6 +35,7 @@ from ui.page_overview import OverviewPage
 from ui.page_power import PowerPage
 from ui.page_programs import ProgramsPage
 from ui.page_schedule import SchedulePage
+from ui.page_security import SecurityPage
 from ui.page_services import ServicesPage
 from ui.page_settings import SettingsPage
 from ui.page_startup import StartupPage
@@ -68,11 +70,13 @@ EXPERT_SECTIONS: tuple[Section, ...] = (
             ("Здоровье и ПК", HwInfoPage),
         ),
     ),
+    Section("security", "Безопасность", "shield", (("Безопасность", SecurityPage),)),
     Section(
         "speed",
         "Система",
         "compress",
         (
+            ("Загрузка системы", BootPage),
             ("Оптимизация", Win10OptPage),
             ("Автозагрузка", StartupPage),
             ("Память", MemoryPage),
@@ -97,6 +101,8 @@ EXPERT_SECTIONS: tuple[Section, ...] = (
 SIMPLE_SECTIONS: tuple[Section, ...] = (
     Section("overview", "Обзор", "overview", (("Обзор", OverviewPage),)),
     Section("clean", "Очистка", "clean", (("Очистка", CleanPage),)),
+    Section("security", "Безопасность", "shield", (("Безопасность", SecurityPage),)),
+    Section("boot", "Загрузка", "startup", (("Загрузка системы", BootPage),)),
     Section("speed", "Оптимизация", "compress", (("Оптимизация", Win10OptPage),)),
     Section("settings", "Настройки", "shield", (("Настройки", SettingsPage),)),
 )
@@ -118,6 +124,8 @@ PAGE_KEYS: dict[str, type] = {
     "power": PowerPage,
     "hw_info": HwInfoPage,
     "installer": AppInstallerPage,
+    "security": SecurityPage,
+    "boot": BootPage,
 }
 
 
@@ -156,6 +164,8 @@ PAGES = (
     HwInfoPage,
     AppInstallerPage,
     PowerPage,
+    SecurityPage,
+    BootPage,
 )
 
 C = theme.color
