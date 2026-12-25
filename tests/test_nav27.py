@@ -19,7 +19,7 @@ def test_version_file_is_single_source():
     assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "3.0.1"
     assert version.VERSION == "3.0.1"
     assert ui_app.APP_VERSION == "3.0.1"
-    assert "(3, 0, 0, 0)" in (ROOT / "scripts" / "version_info.txt").read_text(encoding="utf-8")
+    assert "(3, 0, 1, 0)" in (ROOT / "scripts" / "version_info.txt").read_text(encoding="utf-8")
     assert '(_r("VERSION"), ".")' in (ROOT / "scripts" / "PCCleaner.spec").read_text(encoding="utf-8")
     bat = (ROOT / "scripts" / "build_installer.bat").read_text(encoding="utf-8")
     assert "VERSION" in bat and "/DAppVersion=%VER%" in bat and "%VER%" in bat
