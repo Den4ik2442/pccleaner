@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(3, 0, 0, 0),
-    prodvers=(3, 0, 0, 0),
+    filevers=(3, 0, 1, 0),
+    prodvers=(3, 0, 1, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         '040904B0',
         [StringStruct('CompanyName', 'Den4ik2442'),
          StringStruct('FileDescription', 'PC Cleaner - open source junk cleaner'),
-         StringStruct('FileVersion', '3.0.0.0'),
+         StringStruct('FileVersion', '3.0.1.0'),
          StringStruct('InternalName', 'PCCleaner'),
          StringStruct('LegalCopyright', 'MIT License'),
          StringStruct('OriginalFilename', 'PCCleaner.exe'),
          StringStruct('ProductName', 'PC Cleaner'),
-         StringStruct('ProductVersion', '3.0.0.0')])
+         StringStruct('ProductVersion', '3.0.1.0')])
     ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]

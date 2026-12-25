@@ -43,6 +43,19 @@ def _ssl_binaries():
     return found
 
 
+def _certifi_datas():
+    """cacert.pem из certifi: запасные корневые сертификаты для автообновления (updater.ssl_context)."""
+    try:
+        import certifi
+
+        path = certifi.where()
+        if os.path.isfile(path):
+            return [(path, "certifi")]
+    except Exception:
+        pass
+    return []
+
+
 a = Analysis(
     [_r("pc_cleaner.py")],
     pathex=[ROOT, _r("src")],
@@ -54,8 +67,8 @@ a = Analysis(
         (_r("assets", "logo-48.png"), "assets"),
         (_r("assets", "logo-72.png"), "assets"),
         (_r("VERSION"), "."),
-    ],
-    hiddenimports=["ssl", "_ssl"],
+    ] + _certifi_datas(),
+    hiddenimports=["ssl", "_ssl", "certifi"],
     hookspath=[],
     runtime_hooks=[],
     # Почта, xmlrpc, тесты и PIL программе не нужны. ssl/_ssl — нужны, не исключать.

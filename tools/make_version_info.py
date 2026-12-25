@@ -58,7 +58,7 @@ def main() -> int:
     with open(os.path.join(ROOT, "scripts", "version_info.txt"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     if "--short" in sys.argv:
-        sys.stdout.write("_".join(str(n) for n in nums[:2]) + "\n")
+        sys.stdout.write("_".join(str(n) for n in (nums if nums[2] else nums[:2])) + "\n")
     else:
         sys.stdout.write(v + "\n")
     return 0

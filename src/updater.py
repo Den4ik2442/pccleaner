@@ -21,9 +21,12 @@ import hashlib
 import json
 import os
 import re
+import socket
 import ssl
 import sys
 import tempfile
+import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -126,13 +129,141 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _opener(hosts: frozenset[str]):
+def certifi_cafile() -> str | None:
+    """Путь к встроенному набору корневых сертификатов certifi (или None, если его нет)."""
+    candidates: list[str] = []
+    try:
+        import certifi  # noqa: PLC0415 — необязательная зависимость, только для запасных корней
+
+        with contextlib.suppress(Exception):
+            candidates.append(certifi.where())
+    except Exception:  # noqa: BLE001 — certifi не установлен: работаем только с хранилищем Windows
+        pass
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        candidates.append(os.path.join(base, "certifi", "cacert.pem"))
+        candidates.append(os.path.join(base, "cacert.pem"))
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def ssl_context() -> ssl.SSLContext:
+    """Контекст TLS: хранилище Windows + встроенные корни certifi.
+
+    В собранном exe ssl.create_default_context() видит только корни, уже лежащие в хранилище
+    Windows. На «чистой» или давно не обновлявшейся Windows 10 корня GitHub там может не быть —
+    тогда проверка сертификата падает, хотя браузер открывает GitHub. Добавляем certifi.
+    Проверка имени хоста и CERT_REQUIRED остаются включёнными.
+    """
     ctx = ssl.create_default_context()
-    return urllib.request.build_opener(_SafeRedirect(hosts), urllib.request.HTTPSHandler(context=ctx))
+    cafile = certifi_cafile()
+    if cafile:
+        with contextlib.suppress(Exception):
+            ctx.load_verify_locations(cafile=cafile)
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    return ctx
+
+
+def _opener(hosts: frozenset[str]):
+    return urllib.request.build_opener(_SafeRedirect(hosts), urllib.request.HTTPSHandler(context=ssl_context()))
 
 
 def _headers(version: str, accept: str) -> dict[str, str]:
     return {"User-Agent": f"PCCleaner/{version}", "Accept": accept, "X-GitHub-Api-Version": "2022-11-28"}
+
+
+def _chain(exc: BaseException) -> list[BaseException]:
+    """Само исключение, его reason (у URLError) и цепочка __cause__."""
+    out: list[BaseException] = []
+    todo: list[Any] = [exc]
+    while todo and len(out) < 12:
+        cur = todo.pop(0)
+        if not isinstance(cur, BaseException) or any(cur is x for x in out):
+            continue
+        out.append(cur)
+        todo.append(getattr(cur, "reason", None))
+        todo.append(cur.__cause__)
+        todo.append(cur.__context__)
+    return out
+
+
+def _detail(exc: BaseException) -> str:
+    chain = _chain(exc)
+    inner = chain[-1] if len(chain) > 1 else exc
+    text = str(getattr(inner, "reason", inner) if not isinstance(getattr(inner, "reason", None), BaseException) else inner)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > 140:
+        text = text[:137] + "..."
+    name = type(inner).__name__
+    return f" ({name}: {text})" if text and text != name else f" ({name})"
+
+
+def classify_network_error(exc: BaseException) -> str:
+    """Код причины сетевой ошибки: cert | timeout | dns | proxy | refused | reset | ssl | unknown."""
+    chain = _chain(exc)
+    low = " | ".join(str(x) for x in chain).lower()
+    if any(isinstance(x, ssl.SSLCertVerificationError) for x in chain) or "certificate_verify_failed" in low or (
+        "certificate verify failed" in low
+    ):
+        return "cert"
+    if "proxy" in low or "tunnel connection failed" in low:
+        return "proxy"
+    if any(isinstance(x, (TimeoutError, socket.timeout)) for x in chain) or "timed out" in low:
+        return "timeout"
+    if any(isinstance(x, socket.gaierror) for x in chain) or "getaddrinfo failed" in low or "name or service not known" in low:
+        return "dns"
+    if any(isinstance(x, ConnectionRefusedError) for x in chain) or "refused" in low or "10061" in low:
+        return "refused"
+    if any(isinstance(x, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)) for x in chain) or any(
+        k in low for k in ("reset", "aborted", "10054", "10053", "eof occurred")
+    ):
+        return "reset"
+    if any(isinstance(x, ssl.SSLError) for x in chain):
+        return "ssl"
+    return "unknown"
+
+
+_NET_MESSAGES = {
+    "cert": (
+        "Не удалось проверить сертификат GitHub. Проверьте, что дата и время Windows правильные, "
+        "и что антивирус не подменяет HTTPS-соединения (проверка HTTPS / SSL-сканирование)."
+    ),
+    "timeout": "GitHub не ответил вовремя (тайм-аут). Проверьте интернет или попробуйте позже.",
+    "dns": "Не удалось найти адрес GitHub (ошибка DNS). Проверьте интернет, DNS или VPN.",
+    "proxy": "Не удалось подключиться к GitHub через прокси. Проверьте настройки прокси в Windows.",
+    "refused": (
+        "Соединение с GitHub отклонено. Возможно, брандмауэр или антивирус блокирует PCCleaner.exe — "
+        "разрешите программе доступ в интернет."
+    ),
+    "reset": (
+        "Соединение с GitHub было разорвано. Возможно, брандмауэр, антивирус или провайдер блокирует PCCleaner.exe."
+    ),
+    "ssl": "Ошибка защищённого соединения (SSL/TLS) с GitHub. Проверьте дату и время Windows и антивирус.",
+    "unknown": "Нет связи с GitHub. Проверьте интернет, VPN, брандмауэр и антивирус.",
+}
+
+
+def network_error_message(exc: BaseException, download: bool = False) -> str:
+    msg = _NET_MESSAGES[classify_network_error(exc)]
+    if download:
+        msg = "Не удалось скачать обновление. " + msg
+    return msg + _detail(exc)
+
+
+def log_network_error(exc: BaseException, url: str = "") -> None:
+    """Записать полную ошибку в %LOCALAPPDATA%\\PCCleaner\\errors.log (тот же журнал, что у программы)."""
+    local = os.environ.get("LOCALAPPDATA")
+    if not local or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    path = os.path.join(local, "PCCleaner", "errors.log")
+    with contextlib.suppress(Exception):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} updater {url}\\n")
+            fh.write("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
 
 
 def http_get_bytes(url: str, version: str, hosts: frozenset[str] = ALLOWED_API_HOSTS, limit: int = MAX_META_BYTES,
@@ -155,7 +286,8 @@ def http_get_bytes(url: str, version: str, hosts: frozenset[str] = ALLOWED_API_H
     except UpdateError:
         raise
     except (urllib.error.URLError, TimeoutError, OSError, ssl.SSLError) as exc:
-        raise UpdateError("Нет связи с GitHub. Проверьте интернет.") from exc
+        log_network_error(exc, url)
+        raise UpdateError(network_error_message(exc)) from exc
     if len(data) > limit:
         raise UpdateError("Ответ GitHub слишком большой.")
     return data
@@ -207,7 +339,8 @@ def http_download(url: str, dest: str, version: str, progress: Callable[[int, in
     except (urllib.error.URLError, TimeoutError, OSError, ssl.SSLError) as exc:
         with contextlib.suppress(OSError):
             os.remove(tmp)
-        raise UpdateError("Не удалось скачать обновление: нет связи с GitHub.") from exc
+        log_network_error(exc, url)
+        raise UpdateError(network_error_message(exc, download=True)) from exc
 
 
 # --------------------------------------------------------------------------- #
@@ -318,7 +451,16 @@ def sha256_file(path: str) -> str:
 
 
 def update_dir() -> str:
-    return os.path.join(tempfile.gettempdir(), "PCCleaner_update")
+    """Новая личная папка со случайным именем для каждого скачивания (защита от подмены файла)."""
+    return tempfile.mkdtemp(prefix="PCCleaner_update_")
+
+
+# Путь проверенного установщика -> его SHA-256 на момент проверки.
+_VERIFIED: dict[str, str] = {}
+
+
+def _key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
 
 
 def expected_sha256(info: dict, current: str, fetch: Callable[..., bytes] | None = None) -> str | None:
@@ -360,6 +502,7 @@ def download_update(info: dict, current: str, progress: Callable[[int, int], Non
             "Для безопасности обновление не устанавливается."
         )
     dest = os.path.join(folder or update_dir(), name)
+    _VERIFIED.pop(_key(dest), None)
     with contextlib.suppress(OSError):
         os.remove(dest)
     (download or http_download)(url, dest, current, progress, cancel)
@@ -371,19 +514,82 @@ def download_update(info: dict, current: str, progress: Callable[[int, int], Non
             "Контрольная сумма скачанного установщика не совпала с опубликованной. "
             "Файл удалён, обновление не установлено."
         )
+    _VERIFIED[_key(dest)] = expected.lower()
     return dest
 
 
 # --------------------------------------------------------------------------- #
 # Запуск установщика
 # --------------------------------------------------------------------------- #
+_TAMPERED = (
+    "Файл установщика изменился после проверки контрольной суммы — возможно, его подменили. "
+    "Обновление не установлено, скачайте его заново."
+)
+
+
+def _sha256_handle(fh: Any) -> str:
+    h = hashlib.sha256()
+    fh.seek(0)
+    for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+        h.update(chunk)
+    return h.hexdigest()
+
+
+def _open_locked(path: str) -> Any:
+    """Открыть файл только на чтение, запретив другим процессам запись, удаление и переименование.
+
+    На Windows — CreateFileW с dwShareMode = FILE_SHARE_READ: пока дескриптор открыт, подменить
+    файл нельзя. На других системах — обычное открытие на чтение.
+    """
+    if sys.platform != "win32":
+        return open(path, "rb")  # noqa: SIM115
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    generic_read, file_share_read, open_existing = 0x80000000, 0x00000001, 3
+    handle = k32.CreateFileW(os.path.abspath(path), generic_read, file_share_read, None, open_existing, 0x80, None)
+    if handle is None or handle == wintypes.HANDLE(-1).value:
+        raise OSError(ctypes.get_last_error(), "не удалось открыть установщик с защитой от записи")
+    fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    return os.fdopen(fd, "rb")
+
+
 def launch_setup(path: str, shell_execute: Callable[..., int] | None = None) -> tuple[bool, str]:
-    """Запустить проверенный Setup.exe с запросом UAC в тихом режиме. (успех, причина)."""
+    """Запустить проверенный Setup.exe с запросом UAC в тихом режиме. (успех, причина).
+
+    Если файл скачан через download_update, он открывается с запретом записи/удаления для других
+    процессов и его SHA-256 сверяется ещё раз прямо перед запуском; дескриптор держится открытым,
+    пока ShellExecute (включая окно UAC) не вернёт управление — подменить установщик между
+    проверкой и запуском нельзя.
+    """
     if not os.path.isfile(path) or not path.lower().endswith(".exe"):
         return False, "Файл установщика не найден."
     if sys.platform != "win32" and shell_execute is None:
         return False, "Установка обновления доступна только в Windows."
+    expected = _VERIFIED.get(_key(path))
+    locked = None
     try:
+        if expected is not None:
+            try:
+                locked = _open_locked(path)
+                actual = _sha256_handle(locked)
+            except OSError as exc:
+                return False, f"Не удалось проверить установщик перед запуском: {exc}"
+            if actual != expected:
+                with contextlib.suppress(OSError):
+                    locked.close()
+                locked = None
+                with contextlib.suppress(OSError):
+                    os.remove(path)
+                _VERIFIED.pop(_key(path), None)
+                return False, _TAMPERED
         if shell_execute is None:
             import ctypes
 
@@ -391,6 +597,10 @@ def launch_setup(path: str, shell_execute: Callable[..., int] | None = None) -> 
         res = int(shell_execute(None, "runas", os.path.abspath(path), SILENT_ARGS, os.path.dirname(path), 1))
     except Exception as exc:  # noqa: BLE001
         return False, f"Не удалось запустить установщик: {exc}"
+    finally:
+        if locked is not None:
+            with contextlib.suppress(Exception):
+                locked.close()
     if res <= 32:
         return False, f"Не удалось запустить установщик или запрос прав администратора отклонён (код {res})."
     return True, ""
